@@ -1,3 +1,4 @@
+# entities/projectile.py
 import pygame
 from engine import settings
 
@@ -37,8 +38,10 @@ class Projectile:
         if self.life <= 0:
             self.active = False
 
-    def draw(self, screen, offset_x, offset_y):
+    def draw(self, screen, offset_x, offset_y, zoom):
         # Dessine le projectile avec la caméra
-        screen_x = self.x - offset_x
-        screen_y = self.y - offset_y
-        pygame.draw.circle(screen, self.color, (int(screen_x), int(screen_y)), int(self.radius))
+        # Apply zoom and offset to coordinates
+        screen_x = (self.x - offset_x) * zoom
+        screen_y = (self.y - offset_y) * zoom
+        # Apply zoom to radius
+        pygame.draw.circle(screen, self.color, (int(screen_x), int(screen_y)), int(self.radius * zoom))

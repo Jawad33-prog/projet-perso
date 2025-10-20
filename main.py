@@ -4,6 +4,7 @@ from entities.player import Player
 from entities.xporb import XPOrb
 from entities.enemy_manager import EnemyManager
 from systems.upgrade_manager import UpgradeManager
+import math # <--- Added for math.sqrt
 
 def main():
     pygame.init()
@@ -55,24 +56,48 @@ def main():
             # Enemies
             enemy_manager.update()
 
-            # Projectile -> enemy collision (damage applied)
+            # Projectile → enemy collision with damage
             for proj in player.projectiles:
                 if not proj.active:
                     continue
                 for enemy in enemy_manager.enemies:
-                    enemy_rect = pygame.Rect(enemy.x, enemy.y, enemy.width, enemy.height)
-                    if enemy_rect.collidepoint(proj.x, proj.y):
-                        # Apply damage
-                        enemy.health -= player.damage
+                    if not enemy.active:
+                        continue
+                    
+                    # ----------------------------------------------------
+                    # COLLISION CHECK: Circle-Rectangle AABB Check
+                    # ----------------------------------------------------
+                    
+                    # 1. Find the closest point on the enemy's bounding box (AABB) to the projectile's center
+                    closest_x = max(enemy.x, min(proj.x, enemy.x + enemy.width))
+                    closest_y = max(enemy.y, min(proj.y, enemy.y + enemy.height))
+
+                    # 2. Calculate the distance squared from this closest point to the projectile's center
+                    distance_sq = (proj.x - closest_x)**2 + (proj.y - closest_y)**2
+                    
+                    # 3. Check if the distance is less than the projectile's radius squared
+                    if hasattr(proj, 'radius'):
+                        collision_detected = distance_sq < proj.radius**2
+                    else:
+                        # Fallback to simple center distance check if radius is missing (less accurate)
+                        enemy_center_x = enemy.x + enemy.width / 2
+                        enemy_center_y = enemy.y + enemy.height / 2
+                        distance = math.sqrt((proj.x - enemy_center_x)**2 + (proj.y - enemy_center_y)**2)
+                        collision_distance = enemy.width / 2 + 5 
+                        collision_detected = distance < collision_distance
+                    
+                    if collision_detected:
+                        # Apply damage through the new method
+                        enemy.take_damage(player.damage)
                         proj.active = False
-                        # Enemy dies if health <= 0
-                        if enemy.health <= 0:
-                            enemy.active = False
+                        # Drop XP if dead
+                        if not enemy.active:
                             xporbs.append(XPOrb(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2))
 
+            # Cleanup dead enemies
             enemy_manager.cleanup()
 
-            # XP orbs
+            # XP orbs update
             for orb in xporbs:
                 orb.update(player)
             xporbs = [orb for orb in xporbs if orb.active]
@@ -90,12 +115,16 @@ def main():
         MAX_OFFSET_Y = settings.MAP_HEIGHT - (screen_height / CAMERA_ZOOM)
         offset_x = max(MIN_OFFSET_X, min(ideal_offset_x, MAX_OFFSET_X))
         offset_y = max(MIN_OFFSET_Y, min(ideal_offset_y, MAX_OFFSET_Y))
-        if screen_width / CAMERA_ZOOM > settings.MAP_WIDTH: offset_x = 0
-        if screen_height / CAMERA_ZOOM > settings.MAP_HEIGHT: offset_y = 0
+        if screen_width / CAMERA_ZOOM > settings.MAP_WIDTH:
+            offset_x = 0
+        if screen_height / CAMERA_ZOOM > settings.MAP_HEIGHT:
+            offset_y = 0
 
         # Draw background
-        visible_rect = pygame.Rect(int(offset_x), int(offset_y),
-                                   int(screen_width / CAMERA_ZOOM), int(screen_height / CAMERA_ZOOM))
+        visible_rect = pygame.Rect(
+            int(offset_x), int(offset_y),
+            int(screen_width / CAMERA_ZOOM), int(screen_height / CAMERA_ZOOM)
+        )
         visible_surface = map_image.subsurface(visible_rect)
         scaled_surface = pygame.transform.scale(visible_surface, (screen_width, screen_height))
         screen.blit(scaled_surface, (0, 0))
@@ -104,7 +133,7 @@ def main():
         for orb in xporbs:
             orb.draw(screen, offset_x, offset_y, CAMERA_ZOOM)
 
-        # Draw enemies
+        # Draw enemies (now includes health bar drawing)
         enemy_manager.draw(screen, offset_x, offset_y, CAMERA_ZOOM)
 
         # Draw player
@@ -114,9 +143,9 @@ def main():
 
         # Draw projectiles
         for proj in player.projectiles:
-            proj_x = (proj.x - offset_x) * CAMERA_ZOOM
-            proj_y = (proj.y - offset_y) * CAMERA_ZOOM
-            pygame.draw.circle(screen, proj.color, (int(proj_x), int(proj_y)), int(proj.radius * CAMERA_ZOOM))
+            # Call proj.draw, which handles offset and zoom correctly
+            proj.draw(screen, offset_x, offset_y, CAMERA_ZOOM)
+
 
         # Draw XP bar
         bar_width, bar_height = 200, 20

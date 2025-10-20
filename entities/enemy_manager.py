@@ -34,8 +34,5 @@ class EnemyManager:
 
     def draw(self, screen, offset_x, offset_y, zoom):
         for enemy in self.enemies:
-            enemy_screen_x = (enemy.x - offset_x) * zoom
-            enemy_screen_y = (enemy.y - offset_y) * zoom
-            pygame.draw.rect(screen, enemy.color,
-                             (int(enemy_screen_x), int(enemy_screen_y),
-                              int(enemy.width * zoom), int(enemy.height * zoom)))
+            # Call enemy.draw, which handles both body and health bar
+            enemy.draw(screen, offset_x, offset_y, zoom)
